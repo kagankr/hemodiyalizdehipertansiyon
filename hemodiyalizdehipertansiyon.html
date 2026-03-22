@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diyaliz Hastasında Hipertansiyon — İlaç Algoritması</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface2: #f0f2f5;
+  --surface3: #e8ebf0;
+  --border: #d4d9e3;
+  --text: #1a1f2e;
+  --text2: #5a6478;
+  --text3: #8892a4;
+  --accent: #2563eb;
+  --accent2: #1d4ed8;
+  --green: #16a34a;
+  --green-bg: rgba(22,163,74,0.07);
+  --yellow: #b45309;
+  --yellow-bg: rgba(180,83,9,0.07);
+  --red: #dc2626;
+  --red-bg: rgba(220,38,38,0.06);
+  --orange: #c2410c;
+  --orange-bg: rgba(194,65,12,0.07);
+  --purple: #7c3aed;
+  --purple-bg: rgba(124,58,237,0.07);
+  --cyan: #0891b2;
+  --cyan-bg: rgba(8,145,178,0.07);
+  --pink: #be185d;
+  --pink-bg: rgba(190,24,93,0.07);
+  --teal: #0d9488;
+  --teal-bg: rgba(13,148,136,0.07);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.5;
+}
+.mono { font-family: 'DM Mono', monospace; }
+
+header {
+  padding: 1.75rem 2rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+header h1 {
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.2rem;
+}
+header h1 span { color: var(--accent); }
+header p { color: var(--text2); font-size: 0.82rem; }
+
+.app { max-width: 1200px; margin: 0 auto; }
+.step-bar {
+  display: flex;
+  gap: 0;
+  padding: 1rem 2rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  overflow-x: auto;
+}
+.step-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text3);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.step-item.active { background: var(--accent); color: #fff; }
+.step-item.done { color: var(--green); }
+.step-arrow { color: var(--text3); font-size: 0.7rem; margin: 0 0.15rem; }
+
+.panel-container {
+  display: flex;
+  gap: 0;
+  min-height: calc(100vh - 140px);
+}
+.main-panel {
+  flex: 1;
+  padding: 1.5rem 2rem 3rem;
+  overflow-y: auto;
+}
+.side-panel {
+  width: 370px;
+  min-width: 370px;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  padding: 1.25rem;
+  overflow-y: auto;
+  max-height: calc(100vh - 140px);
+}
+
+.question-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+.question-sub {
+  font-size: 0.82rem;
+  color: var(--text2);
+  margin-bottom: 1.25rem;
+}
+
+.options-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+.opt-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+.opt-card:hover { border-color: var(--accent); background: var(--surface2); }
+.opt-card.selected { border-color: var(--accent); background: rgba(37,99,235,0.06); }
+.opt-card.selected::after {
+  content: '✓';
+  position: absolute;
+  top: 0.6rem;
+  right: 0.75rem;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.opt-card .opt-name { font-weight: 600; font-size: 0.92rem; margin-bottom: 0.2rem; }
+.opt-card .opt-desc { font-size: 0.78rem; color: var(--text2); }
+
+.multi-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+.chip {
+  padding: 0.4rem 0.85rem;
+  border-radius: 20px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-weight: 500;
+}
+.chip:hover { border-color: var(--accent); }
+.chip.selected { border-color: var(--accent); background: rgba(37,99,235,0.08); color: var(--accent); }
+
+.btn-row { display: flex; gap: 0.75rem; margin-top: 1rem; }
+.btn {
+  padding: 0.6rem 1.5rem;
+  border-radius: 8px;
+  border: none;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent2); }
+.btn-secondary { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+.btn-secondary:hover { background: var(--surface3); color: var(--text); }
+.btn-reset { background: transparent; color: var(--red); border: 1px solid rgba(220,38,38,0.3); }
+.btn-reset:hover { background: var(--red-bg); }
+
+.drug-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 0.75rem;
+  overflow: hidden;
+  transition: all 0.2s;
+}
+.drug-card:hover { border-color: var(--accent); box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+.drug-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  cursor: pointer;
+  gap: 0.75rem;
+}
+.drug-header .drug-name { font-weight: 600; font-size: 0.92rem; flex: 1; }
+.drug-class-tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.2rem 0.55rem;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.tag-acei { background: var(--cyan-bg); color: var(--cyan); }
+.tag-arb { background: var(--purple-bg); color: var(--purple); }
+.tag-ccb { background: var(--orange-bg); color: var(--orange); }
+.tag-bb { background: var(--green-bg); color: var(--green); }
+.tag-alpha { background: var(--pink-bg); color: var(--pink); }
+.tag-central { background: var(--yellow-bg); color: var(--yellow); }
+.tag-vasodil { background: var(--red-bg); color: var(--red); }
+.tag-diuretic { background: var(--teal-bg); color: var(--teal); }
+.tag-combo { background: rgba(0,0,0,0.04); color: var(--text2); }
+
+.suitability { font-size: 0.72rem; font-weight: 600; padding: 0.15rem 0.5rem; border-radius: 4px; }
+.suit-high { background: var(--green-bg); color: var(--green); }
+.suit-mod { background: var(--yellow-bg); color: var(--yellow); }
+.suit-low { background: var(--orange-bg); color: var(--orange); }
+.suit-avoid { background: var(--red-bg); color: var(--red); }
+
+.drug-details { display: none; padding: 0 1rem 1rem; font-size: 0.82rem; color: var(--text2); }
+.drug-details.open { display: block; }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.detail-item { background: var(--surface2); border-radius: 6px; padding: 0.5rem 0.65rem; }
+.detail-label { font-size: 0.7rem; color: var(--text3); margin-bottom: 0.15rem; }
+.detail-value { font-weight: 600; color: var(--text); font-size: 0.82rem; }
+.detail-full { grid-column: 1 / -1; }
+.strategy-box {
+  margin-top: 0.5rem;
+  padding: 0.65rem;
+  background: rgba(37,99,235,0.04);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+.sideeffect-box {
+  margin-top: 0.5rem;
+  padding: 0.65rem;
+  background: var(--orange-bg);
+  border-left: 3px solid var(--orange);
+  border-radius: 0 6px 6px 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+.warning-box {
+  margin-top: 0.5rem;
+  padding: 0.65rem;
+  background: var(--red-bg);
+  border-left: 3px solid var(--red);
+  border-radius: 0 6px 6px 0;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.results-section { margin-top: 1.5rem; }
+.results-section h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.6rem; color: var(--text); }
+
+.side-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 0.75rem;
+}
+.selection-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.45rem 0;
+  font-size: 0.82rem;
+  border-bottom: 1px solid var(--surface2);
+}
+.selection-item .sel-label { color: var(--text3); min-width: 90px; flex-shrink: 0; }
+.selection-item .sel-value { color: var(--text); font-weight: 500; }
+
+.algo-note {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  background: var(--surface2);
+  border-radius: 8px;
+  font-size: 0.78rem;
+  color: var(--text2);
+  line-height: 1.6;
+}
+.algo-note strong { color: var(--orange); }
+
+.legend { margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.legend-item { display: flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+@media (max-width: 900px) {
+  .panel-container { flex-direction: column; }
+  .side-panel { width: 100%; min-width: auto; border-left: none; border-top: 1px solid var(--border); max-height: none; }
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+.disclaimer {
+  margin-top: 2rem;
+  padding: 1rem;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.75rem;
+  color: var(--text3);
+  line-height: 1.6;
+}
+
+.reason-tag {
+  display: inline-block;
+  background: var(--surface2);
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  margin: 0.15rem 0.2rem 0.15rem 0;
+  font-size: 0.72rem;
+  color: var(--text2);
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <h1>Diyaliz Hastasında <span>Hipertansiyon</span> — İlaç Algoritması</h1>
+    <p>Dr. Kağan Karamustafalıoğlu tarafından oluşturuldu</p>
+  </header>
+
+  <div class="step-bar" id="stepBar"></div>
+
+  <div class="panel-container">
+    <div class="main-panel" id="mainPanel"></div>
+    <div class="side-panel" id="sidePanel">
+      <div class="side-title">Seçimler</div>
+      <div id="selections"><p style="color:var(--text3);font-size:0.82rem;">Henüz seçim yapılmadı.</p></div>
+      <div class="legend" id="legend"></div>
+      <div class="algo-note">
+        <strong>Not:</strong> Bu algoritma klinik karar desteği amaçlıdır. Kesin tedavi kararları hastanın bireysel durumuna, güncel kılavuzlara ve klinisyen değerlendirmesine göre verilmelidir.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DRUGS = [
+  // ===== ACE İNHİBİTÖRLERİ =====
+  {id:'enalapril',name:'Enalapril',cls:'ACEi',tag:'tag-acei',
+   brands:'Enapril, Konveril, Vasolapril',doses:'5, 10, 20 mg',bioavail:'~%60',
+   metabolite:'Enalaprilat (ön ilaç)',halflife:'11 saat',dialyzed:true,
+   maxDoseDialysis:'40 mg/gün',strategy:'Diyaliz sonrası verilir. 2.5 mg ile başlanır (5 mg tablet ikiye bölünür).',
+   sideEffects:'',
+   hf:true,dm:true,proteinuria:true,cad:false,af:false,
+   warnings:'Bilateral renal arter stenozunda kontrendike. Hiperkalemi riski. Gebelikte kontrendike.'},
+  {id:'lisinopril',name:'Lisinopril',cls:'ACEi',tag:'tag-acei',
+   brands:'Rilace, Sinopryl, Acerilin',doses:'5, 10, 20 mg',bioavail:'~%25',
+   metabolite:'Yok (aktif ilaç)',halflife:'12 saat',dialyzed:true,
+   maxDoseDialysis:'40 mg/gün',strategy:'Diyaliz sonrası verilir. 5 mg ile başlanır.',
+   sideEffects:'',
+   hf:true,dm:true,proteinuria:true,cad:false,af:false,
+   warnings:'Düşük biyoyararlanım — etkinlik değişkenliği olabilir.'},
+  {id:'ramipril',name:'Ramipril',cls:'ACEi',tag:'tag-acei',
+   brands:'Delix, Blokace, Ramicard',doses:'2.5, 5, 10 mg',bioavail:'~%28',
+   metabolite:'Ramiprilat (ön ilaç)',halflife:'13-17 saat',dialyzed:true,
+   maxDoseDialysis:'10 mg/gün',strategy:'Diyaliz sonrası verilir. 1.25 mg ile başlanır (2.5 mg çentikli tablet ikiye bölünür).',
+   sideEffects:'',
+   hf:true,dm:true,proteinuria:true,cad:true,af:false,
+   warnings:'HOPE çalışması KV koruma kanıtı güçlü.'},
+  {id:'perindopril',name:'Perindopril',cls:'ACEi',tag:'tag-acei',
+   brands:'Coversyl, Prexarel, Pesar',doses:'2.5, 5, 10 mg',bioavail:'~%70',
+   metabolite:'Perindoprilat (ön ilaç)',halflife:'>25 saat',dialyzed:true,
+   maxDoseDialysis:'5 mg/gün (arginin formu)',strategy:'Diyaliz sonrası verilir. Arginin formu 2.5 mg, erbumin formu 2 mg ile başlanır.',
+   sideEffects:'',
+   hf:true,dm:true,proteinuria:true,cad:true,af:false,
+   warnings:'Uzun t½ avantaj — interdiyalitik etkinlik sürer.'},
+  {id:'fosinopril',name:'Fosinopril',cls:'ACEi',tag:'tag-acei',
+   brands:'Monopril',doses:'10, 20 mg',bioavail:'~%36',
+   metabolite:'Fosinoprilat (ön ilaç)',halflife:'11-12 saat',dialyzed:false,
+   maxDoseDialysis:'40 mg/gün',strategy:'Diyalizden etkilenmez — seans zamanı fark etmez. 10 mg ile başlanabilir.',
+   sideEffects:'',
+   hf:true,dm:true,proteinuria:true,cad:false,af:false,
+   warnings:'Diyalizle ATILMAZ — hepatik+renal dual eliminasyon. Bu sınıfta benzersiz avantaj.'},
+  {id:'trandolapril',name:'Trandolapril',cls:'ACEi',tag:'tag-acei',
+   brands:'Gopten',doses:'0.5, 2, 4 mg',bioavail:'~%10',
+   metabolite:'Trandolaprilat (ön ilaç)',halflife:'16-24 saat',dialyzed:true,
+   maxDoseDialysis:'2 mg/gün',strategy:'Diyaliz sonrası verilir. 0.5 mg kapsül bulunamazsa 2 mg çok dikkatli kullanılmalıdır.',
+   sideEffects:'',
+   hf:true,dm:false,proteinuria:true,cad:false,af:false,
+   warnings:'0.5 mg formunu bulmak zor olabilir. Çok düşük biyoyararlanım.'},
+
+  // ===== ARB'LER =====
+  {id:'losartan',name:'Losartan',cls:'ARB',tag:'tag-arb',
+   brands:'Cozaar, Losacar, Kozaran',doses:'25, 50, 100 mg',bioavail:'~%33',
+   metabolite:'EXP-3174 (aktif metabolit)',halflife:'6-9 saat (metabolit)',dialyzed:false,
+   maxDoseDialysis:'100 mg/gün',strategy:'Diyalizden etkilenmez — fark etmez. 25-50 mg ile başlanır.',
+   sideEffects:'',
+   hf:true,dm:true,proteinuria:true,cad:false,af:false,
+   warnings:'Ürik asit düşürücü etkisi var — gut komorbiditesinde avantajlı.'},
+  {id:'valsartan',name:'Valsartan',cls:'ARB',tag:'tag-arb',
+   brands:'Diovan, Valsacard, Valtan',doses:'80, 160, 320 mg',bioavail:'~%25',
+   metabolite:'Yok',halflife:'6-9 saat',dialyzed:false,
+   maxDoseDialysis:'320 mg/gün',strategy:'Diyalizden etkilenmez — fark etmez. 80 mg ile başlanır.',
+   sideEffects:'',
+   hf:true,dm:true,proteinuria:true,cad:false,af:false,
+   warnings:'HF kanıtı güçlü (Val-HeFT). Yüksek proteine bağlanma — diyalizle atılmaz.'},
+  {id:'irbesartan',name:'İrbesartan',cls:'ARB',tag:'tag-arb',
+   brands:'Aprovel, Irbeser, Karvea',doses:'75, 150, 300 mg',bioavail:'~%60-80',
+   metabolite:'Yok',halflife:'11-15 saat',dialyzed:false,
+   maxDoseDialysis:'300 mg/gün',strategy:'Diyalizden etkilenmez — fark etmez. 75-150 mg ile başlanır.',
+   sideEffects:'',
+   hf:false,dm:true,proteinuria:true,cad:false,af:false,
+   warnings:'IDNT çalışması — diyabetik nefropatide güçlü kanıt.'},
+  {id:'telmisartan',name:'Telmisartan',cls:'ARB',tag:'tag-arb',
+   brands:'Micardis, Telsarta, Pritor',doses:'40, 80 mg',bioavail:'~%43',
+   metabolite:'Yok',halflife:'~24 saat',dialyzed:false,
+   maxDoseDialysis:'80 mg/gün',strategy:'Diyalizden etkilenmez — fark etmez. 40 mg ile başlanır.',
+   sideEffects:'',
+   hf:false,dm:true,proteinuria:true,cad:true,af:false,
+   warnings:'En uzun t½ ARB. PPAR-γ agonist etkisi — insülin duyarlılığını artırabilir.'},
+  {id:'candesartan',name:'Kandesartan',cls:'ARB',tag:'tag-arb',
+   brands:'Atacand, Kandeset, Blopres',doses:'8, 16, 32 mg',bioavail:'~%15',
+   metabolite:'Kandesartan sileksetil (ön ilaç)',halflife:'~9 saat',dialyzed:false,
+   maxDoseDialysis:'32 mg/gün',strategy:'Diyalizden etkilenmez — fark etmez. 8 mg ile başlanır.',
+   sideEffects:'',
+   hf:true,dm:true,proteinuria:true,cad:false,af:false,
+   warnings:'CHARM çalışmaları — kalp yetmezliğinde güçlü kanıt.'},
+
+  // ===== KALSİYUM KANAL BLOKERLERİ =====
+  {id:'amlodipin',name:'Amlodipin',cls:'CCB (DHP)',tag:'tag-ccb',
+   brands:'Norvasc, Amlodis, Vasocard',doses:'5, 10 mg',bioavail:'%64-80',
+   metabolite:'Yok',halflife:'35-50 saat',dialyzed:false,
+   maxDoseDialysis:'10 mg/gün',strategy:'Diyalizden etkilenmez — her gün aynı saatte alınabilir. Hipotansiyon varsa gece alınır.',
+   sideEffects:'',
+   hf:false,dm:true,proteinuria:false,cad:true,af:false,
+   warnings:'Periferik ödem sık yan etki. HFrEF\'de dikkatli kullanılmalı.'},
+  {id:'lercanidipin',name:'Lercanidipin',cls:'CCB (DHP)',tag:'tag-ccb',
+   brands:'Lercadip, Lir, Pinler',doses:'10, 20 mg',bioavail:'~%10 (toklukla artar)',
+   metabolite:'Yok',halflife:'8-10 saat',dialyzed:false,
+   maxDoseDialysis:'20 mg/gün',strategy:'Diyalizden etkilenmez. Oldukça lipofiliktir.',
+   sideEffects:'',
+   hf:false,dm:true,proteinuria:false,cad:false,af:false,
+   warnings:'Amlodipine göre ödem riski daha düşük.'},
+  {id:'nifedipin',name:'Nifedipin (Kontrollü Salım)',cls:'CCB (DHP)',tag:'tag-ccb',
+   brands:'Adalat Chrono, Nidilat',doses:'30, 60 mg',bioavail:'~%50-70',
+   metabolite:'Yok',halflife:'2-5 saat (formülasyonla uzar)',dialyzed:false,
+   maxDoseDialysis:'60 mg/gün',strategy:'Diyaliz sonrası tercih edilir. Hızlı tansiyon düşüşü yapabilir — seans sabahı alınması önerilmez.',
+   sideEffects:'',
+   hf:false,dm:true,proteinuria:false,cad:false,af:false,
+   warnings:'Sadece kontrollü salım formu kullanılmalı. Kısa etkili form refleks taşikardi yapar.'},
+  {id:'felodipin',name:'Felodipin',cls:'CCB (DHP)',tag:'tag-ccb',
+   brands:'Plendil',doses:'5, 10 mg',bioavail:'~%15',
+   metabolite:'Yok',halflife:'11-16 saat',dialyzed:false,
+   maxDoseDialysis:'10 mg/gün',strategy:'Diyalizden etkilenmez. Fark etmez.',
+   sideEffects:'',
+   hf:false,dm:true,proteinuria:false,cad:false,af:false,
+   warnings:'Greyfurt etkileşimi belirgin.'},
+  {id:'diltiazem',name:'Diltiazem',cls:'CCB (non-DHP)',tag:'tag-ccb',
+   brands:'Diltizem, Altizem',doses:'30, 60, 90, 240 mg',bioavail:'~%40',
+   metabolite:'Var',halflife:'3-4.5 saat',dialyzed:false,
+   maxDoseDialysis:'360 mg/gün',strategy:'Diyalizden etkilenmez. Genelde hız kontrolü için tercih edilir.',
+   sideEffects:'',
+   hf:false,dm:true,proteinuria:true,cad:true,af:true,
+   warnings:'HFrEF\'de kontrendike. Bradikardi riski — beta-blokerle dikkatli kombine edilmeli.'},
+
+  // ===== BETA-BLOKERLER =====
+  {id:'metoprolol',name:'Metoprolol',cls:'Beta-Bloker',tag:'tag-bb',
+   brands:'Beloc Zok, Metocard, Lopresor',doses:'25, 50, 100, 200 mg',bioavail:'~%40-50',
+   metabolite:'İnaktif metabolitler',halflife:'3-7 saat',dialyzed:false,
+   maxDoseDialysis:'200 mg/gün',strategy:'Diyalizden minimal etkilenir — fark etmez. 25-50 mg ile başlanır. Suksinat (Zok) formu tercih edilir.',
+   sideEffects:'',
+   hf:true,dm:false,proteinuria:false,cad:true,af:true,
+   warnings:'β1-selektif. DM\'de hipoglisemi belirtilerini maskeleyebilir.'},
+  {id:'karvedilol',name:'Karvedilol',cls:'Beta-Bloker',tag:'tag-bb',
+   brands:'Dilatrend, Carvexal',doses:'6.25, 12.5, 25 mg',bioavail:'~%25-35',
+   metabolite:'Aktif metabolitler',halflife:'7-10 saat',dialyzed:false,
+   maxDoseDialysis:'50 mg/gün',strategy:'Diyalizden etkilenmez — fark etmez. HFrEF\'de 3.125 mg x2 ile başlanır, yavaş titrasyon.',
+   sideEffects:'',
+   hf:true,dm:true,proteinuria:false,cad:true,af:true,
+   warnings:'α+β blokaj — vazodilatör etki. İnsülin duyarlılığını bozmaz.'},
+  {id:'bisoprolol',name:'Bisoprolol',cls:'Beta-Bloker',tag:'tag-bb',
+   brands:'Concor, Biso',doses:'2.5, 5, 10 mg',bioavail:'~%90',
+   metabolite:'İnaktif',halflife:'10-12 saat',dialyzed:false,
+   maxDoseDialysis:'10 mg/gün',strategy:'Diyalizden minimal etkilenir — fark etmez. 1.25-2.5 mg ile başlanır.',
+   sideEffects:'',
+   hf:true,dm:false,proteinuria:false,cad:true,af:true,
+   warnings:'En yüksek β1-selektivite. CIBIS-II HF kanıtı güçlü.'},
+  {id:'atenolol',name:'Atenolol',cls:'Beta-Bloker',tag:'tag-bb',
+   brands:'Tensinor, Atenol',doses:'25, 50, 100 mg',bioavail:'~%50',
+   metabolite:'Yok',halflife:'6-7 saat',dialyzed:true,
+   maxDoseDialysis:'50 mg/gün',strategy:'DİYALİZLE BELİRGİN ATILIR — mutlaka diyaliz sonrası verilmelidir. 25 mg ile başlanır.',
+   sideEffects:'',
+   hf:false,dm:false,proteinuria:false,cad:true,af:true,
+   warnings:'Hidrofilik — diyalizle kolayca atılır. Seans sonrası suplementasyon gerekebilir.'},
+  {id:'nebivolol',name:'Nebivolol',cls:'Beta-Bloker',tag:'tag-bb',
+   brands:'Vasoxen, Nebilet',doses:'2.5, 5 mg',bioavail:'~%12-96 (genetik polimorfizm)',
+   metabolite:'Aktif metabolitler',halflife:'10-30 saat',dialyzed:false,
+   maxDoseDialysis:'5 mg/gün',strategy:'Diyalizden etkilenmez — fark etmez. 2.5 mg ile başlanır.',
+   sideEffects:'',
+   hf:true,dm:true,proteinuria:false,cad:true,af:false,
+   warnings:'NO salınımı ile vazodilatör etki. Genetik polimorfizme göre farmakokinetik çok değişken.'},
+
+  // ===== ALFA-BLOKERLER =====
+  {id:'doksazosin',name:'Doksazosin',cls:'Alfa-Bloker',tag:'tag-alpha',
+   brands:'Cardura, Kamiren',doses:'1, 2, 4, 8 mg',bioavail:'~%65',
+   metabolite:'İnaktif',halflife:'22 saat',dialyzed:false,
+   maxDoseDialysis:'8 mg/gün',strategy:'Diyalizden etkilenmez. Gece yatarken verilir — ortostatik hipotansiyon riski. 1 mg ile başlanır.',
+   sideEffects:'',
+   hf:false,dm:true,proteinuria:false,cad:false,af:false,
+   warnings:'ALLHAT çalışmasında HF riski uyarısı. BPH komorbiditesinde ek avantaj. İlk doz hipotansiyonu riski.'},
+  {id:'prazosin',name:'Prazosin',cls:'Alfa-Bloker',tag:'tag-alpha',
+   brands:'Minipress',doses:'1, 2, 5 mg',bioavail:'~%60',
+   metabolite:'İnaktif',halflife:'2-3 saat',dialyzed:false,
+   maxDoseDialysis:'20 mg/gün',strategy:'Diyalizden etkilenmez. Kısa t½ — günde 2-3 kez verilmeli. 0.5-1 mg ile başlanır.',
+   sideEffects:'',
+   hf:false,dm:false,proteinuria:false,cad:false,af:false,
+   warnings:'İlk doz senkopu riski yüksek. Kısa etki süresi dezavantaj.'},
+
+  // ===== SANTRAL ETKİLİ AJANLAR =====
+  {id:'klonidin',name:'Klonidin',cls:'Santral Ajan',tag:'tag-central',
+   brands:'Catapres (ithal)',doses:'0.075, 0.15, 0.3 mg',bioavail:'~%75-95',
+   metabolite:'İnaktif',halflife:'6-24 saat',dialyzed:false,
+   maxDoseDialysis:'0.6 mg/gün',strategy:'Diyalizden minimal etkilenir. 0.075 mg gece ile başlanır. Ani kesilmemeli.',
+   sideEffects:'Sedasyon, somnolans, ağız kuruluğu, konstipasyon, bradikardi, ortostatik hipotansiyon, erektil disfonksiyon, depresyon, uykusuzluk, diyalizde sinüs nodu disfonksiyonu olan hastalarda ciddi bradikardi riski. ANİ KESİLMEDE REBOUND HİPERTANSİF KRİZ — yavaş doz azaltımı şart. Transdermal formda cilt hipersensitivitesi (%15-20).',
+   hf:false,dm:false,proteinuria:false,cad:false,af:false,
+   warnings:'Rebound HT riski yüksek — ani kesilmemeli. CKD + sinüs nodu disfonksiyonunda ciddi bradikardi. TTS (transdermal) formu varsa tercih edilebilir.'},
+  {id:'moksonodin',name:'Moksonodin',cls:'Santral Ajan',tag:'tag-central',
+   brands:'Moxocard, Physiotens',doses:'0.2, 0.3, 0.4 mg',bioavail:'~%88',
+   metabolite:'Minör',halflife:'2-3 saat',dialyzed:true,
+   maxDoseDialysis:'0.4 mg/gün',strategy:'Diyalizle kısmen atılır — diyaliz sonrası verilebilir. 0.2 mg ile başlanır.',
+   sideEffects:'Ağız kuruluğu (klonidinden daha az), baş ağrısı, halsizlik, uyuklama, baş dönmesi, bulantı, uykusuzluk, periferik ödem. Klonidine göre sedasyon ve ağız kuruluğu belirgin daha az. Rebound HT gözlenmemiştir.',
+   hf:false,dm:true,proteinuria:false,cad:false,af:false,
+   warnings:'HFrEF\'de MOXCON çalışması olumsuz — HF\'de kontrendike. GFR <30 mL/dk\'da kullanılmamalı.'},
+  {id:'rilmenidin',name:'Rilmenidin',cls:'Santral Ajan',tag:'tag-central',
+   brands:'Hyperium, Tenaxum, Albarel',doses:'1 mg',bioavail:'~%100',
+   metabolite:'Yok (renal eliminasyon ağırlıklı)',halflife:'~8 saat (SDBY\'de ~54 saat)',dialyzed:false,
+   maxDoseDialysis:'1 mg/HD seans sonrası (haftada 3x)',strategy:'Hemodiyalizans düşük (85 mL/dk) — diyalizle minimal atılır. HD hastasında her seans sonrası 1 mg verilebilir. CrCl <15 mL/dk\'da günaşırı 1 mg önerilir. Seans sonrası ek doz gerekmez.',
+   sideEffects:'Asteni, çarpıntı, uykusuzluk, uyuklama, egzersiz yorgunluğu, epigastrik ağrı, ağız kuruluğu, diyare, cilt döküntüsü. Nadir: soğuk ekstremiteler, postüral hipotansiyon, cinsel işlev bozukluğu, anksiyete, depresyon, kaşıntı, ödem, kramplar, bulantı, konstipasyon, sıcak basması. Klonidin ve metildopaya göre yan etki insidansı anlamlı düşük. Rebound HT gözlenmemiştir.',
+   hf:false,dm:true,proteinuria:false,cad:false,af:false,
+   warnings:'Ciddi böbrek yetmezliğinde (CrCl <15) kontrendike (yeterli çalışma yok). Ciddi depresyonda kontrendike. İmidazolin I1 reseptör selektivitesi α2\'den yüksek — sedasyon ve ağız kuruluğu minimal. Parasempatik tonusu artırır — kalp hızını etkilemez. MAOİ ile kombine edilmemeli.'},
+
+  // ===== DİREKT VAZODİLATÖRLER =====
+  {id:'minoksidil',name:'Minoksidil',cls:'Vazodilatör',tag:'tag-vasodil',
+   brands:'Loniten (ithal/SGK)',doses:'2.5, 5, 10 mg',bioavail:'~%90',
+   metabolite:'Minoksidil sülfat (aktif)',halflife:'~4 saat (etki 24-72 saat)',dialyzed:true,
+   maxDoseDialysis:'40 mg/gün (pratikte genellikle 10-20 mg)',strategy:'Diyalizle atılır — diyaliz sonrası verilir. 2.5 mg ile başlanır. Mutlaka BB + diüretik/UF ile kombine edilmelidir. Üretici max doz 100 mg/gün, ancak diyalizde genellikle 10-20 mg/gün yeterli.',
+   sideEffects:'Ciddi sıvı retansiyonu (kilo artışı, periferik ödem, plevral efüzyon, perikardiyal efüzyon — nadiren tamponad), refleks taşikardi, HİPERTRİKOZ (kıllanma — özellikle kadınlarda sorun), yüz hatlarında kabalaşma, EKG\'de T dalga değişiklikleri (iskemi olmadan), anjina alevlenmesi. Tek başına KULLANILMAZ — mutlaka BB + diüretik/UF ile. FDA kara kutu uyarısı: perikardiyal efüzyon/tamponad.',
+   hf:false,dm:false,proteinuria:false,cad:false,af:false,
+   warnings:'Tek başına kullanılmamalı — refleks taşikardi ve ciddi sıvı retansiyonu. Perikardiyal efüzyon/tamponad riski (FDA kara kutu). Kadınlarda hipertrikoz kozmetik sorun. KAH\'da dikkat.'},
+  {id:'hidralazin',name:'Hidralazin',cls:'Vazodilatör',tag:'tag-vasodil',
+   brands:'Apresoline (ithal)',doses:'25, 50 mg',bioavail:'~%26-50 (asetilleyici fenotipi)',
+   metabolite:'Asetil metabolitler',halflife:'2-8 saat',dialyzed:false,
+   maxDoseDialysis:'200 mg/gün',strategy:'Diyalizden minimal etkilenir. Günde 3-4 kez verilmeli. 10-25 mg ile başlanır.',
+   sideEffects:'Refleks taşikardi, çarpıntı, flushing, baş ağrısı, bulantı, kusma, diyare, iştahsızlık, nazal konjesyon, gözyaşı artışı, lupus-benzeri sendrom (yüksek dozda: ateş, artralji, serozit, ANA pozitifliği — özellikle yavaş asetilleyicilerde ve >200 mg/gün dozda risk artar), periferik nöropati (piridoksin ile önlenebilir), ortostatik hipotansiyon.',
+   hf:true,dm:false,proteinuria:false,cad:false,af:false,
+   warnings:'Lupus-benzeri sendrom riski — yüksek dozda, yavaş asetilleyicilerde. HF\'de isosorbit dinitrat ile kombine (A-HeFT). KAH ve aort disseksiyonunda kontrendike.'},
+
+  // ===== LOOP DİÜRETİK =====
+  {id:'furosemid',name:'Furosemid',cls:'Loop Diüretik',tag:'tag-diuretic',
+   brands:'Lasix, Furomid, Desal',doses:'40, 80, 250, 500 mg',bioavail:'~%50-60',
+   metabolite:'Glukuronid konjugat',halflife:'1.5-2 saat',dialyzed:true,
+   maxDoseDialysis:'Rezidüel fonksiyona göre (250-1000 mg)',strategy:'Sadece rezidüel idrar çıkışı olan hastalarda anlamlı. Yüksek doz gerekir (250-500 mg). Anürik hastada etkisiz.',
+   sideEffects:'',
+   hf:true,dm:false,proteinuria:false,cad:false,af:false,
+   warnings:'Anürik diyaliz hastasında etkisizdir. Ototoksisite riski yüksek dozlarda artar.'},
+
+  // ===== MRA =====
+  {id:'spironolakton',name:'Spironolakton',cls:'MRA',tag:'tag-diuretic',
+   brands:'Aldactone, Spironol',doses:'12.5, 25, 50 mg',bioavail:'~%73',
+   metabolite:'Kanrenon (aktif)',halflife:'1-2 saat (kanrenon 10-23 saat)',dialyzed:false,
+   maxDoseDialysis:'25 mg/gün',strategy:'Düşük doz (12.5-25 mg). Haftada 2-3 K düzeyi kontrolü. Kardiyoprotektif amaçla.',
+   sideEffects:'',
+   hf:true,dm:false,proteinuria:true,cad:true,af:false,
+   warnings:'HİPERKALEMİ RİSKİ YÜKSEK — dikkatli monitörizasyon şart. Jinekomasti. MiREnDa çalışması olumlu.'},
+
+  // ===== KOMBİNASYONLAR =====
+  {id:'perind_amlo',name:'Perindopril + Amlodipin',cls:'ACEi+CCB',tag:'tag-combo',
+   brands:'Coveram',doses:'5/5, 5/10, 10/5, 10/10 mg',bioavail:'%64-80',
+   metabolite:'Perindoprilat + Amlodipin',halflife:'35-50 saat',dialyzed:'partial',
+   maxDoseDialysis:'5/10 mg',strategy:'Diyaliz sonrası verilir. Perindopril kısmı atılır, amlodipin atılmaz — amlodipin koruyuculuğu sürer.',
+   sideEffects:'',
+   hf:true,dm:true,proteinuria:true,cad:true,af:false,
+   warnings:'Kombine tablet bölünemez — doz ayarı sınırlı.'},
+  {id:'rami_amlo',name:'Ramipril + Amlodipin',cls:'ACEi+CCB',tag:'tag-combo',
+   brands:'Delix Duo, Ramicard Duo',doses:'2.5/2.5, 5/5, 5/10, 10/5, 10/10 mg',bioavail:'%64-80',
+   metabolite:'Ramiprilat + Amlodipin',halflife:'35-50 saat',dialyzed:'partial',
+   maxDoseDialysis:'2.5/2.5 mg başlangıç',strategy:'Diyaliz sonrası verilir. 2.5/2.5 mg en güvenli başlangıç. Hipotansiyon varsa gece alınır.',
+   sideEffects:'',
+   hf:true,dm:true,proteinuria:true,cad:true,af:false,
+   warnings:'Kombine formda düşük doz seçeneği mevcut — avantaj.'},
+];
+
+const STEPS = [
+  {id:'modality', title:'Diyaliz Modalitesi', q:'Hastanın diyaliz modalitesi nedir?',
+   sub:'İlaç seçimi ve doz zamanlaması modaliteye göre değişir.',
+   type:'single', options:[
+     {val:'hd',label:'Hemodiyaliz (HD)',desc:'Haftada 3 seans'},
+     {val:'pd',label:'Periton Diyalizi (PD)',desc:'Sürekli / aralıklı'},
+   ]},
+  {id:'comorbid', title:'Komorbiditeler', q:'Hastada aşağıdaki durumlardan hangileri mevcut?',
+   sub:'Birden fazla seçilebilir. İlaç sınıfı önceliklendirmesini belirler.',
+   type:'multi', options:[
+     {val:'hf',label:'Kalp Yetmezliği (HFrEF)'},
+     {val:'cad',label:'Koroner Arter Hastalığı'},
+     {val:'dm',label:'Diabetes Mellitus'},
+     {val:'af',label:'Atriyal Fibrilasyon'},
+     {val:'proteinuria',label:'Proteinüri'},
+     {val:'bph',label:'BPH (Prostat Hipertrofisi)'},
+     {val:'asthma',label:'Astım / KOAH'},
+     {val:'pad',label:'Periferik Arter Hastalığı'},
+   ]},
+  {id:'contraind', title:'Kontrendikasyonlar', q:'Aşağıdaki durumlardan hangisi mevcut?',
+   sub:'İlgili ilaç gruplarını dışlamak için işaretleyin.',
+   type:'multi', options:[
+     {val:'hyperK',label:'Hiperkalemi Eğilimi (K>5.5)'},
+     {val:'acei_cough',label:'ACEi Öksürüğü / Anjiyoödem Öyküsü'},
+     {val:'ras_stenosis',label:'Bilateral Renal Arter Stenozu'},
+     {val:'bradycardia',label:'Bradikardi / AV Blok'},
+     {val:'liver',label:'Ciddi Karaciğer Yetmezliği'},
+     {val:'pregnancy',label:'Gebelik / Planlama'},
+     {val:'depression',label:'Ciddi Depresyon'},
+     {val:'none',label:'Hiçbiri'},
+   ]},
+  {id:'residual', title:'Rezidüel Fonksiyon', q:'Hastanın rezidüel idrar çıkışı var mı?',
+   sub:'Loop diüretik kullanımını belirler.',
+   type:'single', options:[
+     {val:'yes',label:'Evet (>200 mL/gün)',desc:'Diüretik anlamlı olabilir'},
+     {val:'no',label:'Hayır / Anürik',desc:'Diüretik etkisiz'},
+   ]},
+  {id:'resistant', title:'Tedavi Basamağı', q:'Kaçıncı basamak tedavi planlanıyor?',
+   sub:'Dirençli HT\'de ek ajanlar değerlendirilir.',
+   type:'single', options:[
+     {val:'first',label:'1. Basamak',desc:'İlk antihipertansif başlanacak'},
+     {val:'second',label:'2. Basamak',desc:'Mevcut tedaviye ekleme'},
+     {val:'resistant',label:'Dirençli HT (≥3 ilaç)',desc:'3+ ilaç altında hedef dışı'},
+   ]},
+];
+
+let state = { step: 0, answers: {} };
+
+function renderStepBar() {
+  const bar = document.getElementById('stepBar');
+  bar.innerHTML = STEPS.map((s, i) => {
+    let cls = i === state.step ? 'active' : (i < state.step ? 'done' : '');
+    let arrow = i < STEPS.length - 1 ? '<span class="step-arrow">›</span>' : '';
+    return `<div class="step-item ${cls}" onclick="goToStep(${i})">${i<state.step?'✓ ':''}${s.title}</div>${arrow}`;
+  }).join('') + (state.step >= STEPS.length ? '<span class="step-arrow">›</span><div class="step-item active">Sonuçlar</div>' : '');
+}
+
+function renderMain() {
+  const panel = document.getElementById('mainPanel');
+  if (state.step >= STEPS.length) { renderResults(); return; }
+  const s = STEPS[state.step];
+  const ans = state.answers[s.id];
+  let html = `<div class="question-title">${s.q}</div><div class="question-sub">${s.sub}</div>`;
+  if (s.type === 'single') {
+    html += `<div class="options-grid">`;
+    s.options.forEach(o => {
+      let sel = ans === o.val ? 'selected' : '';
+      html += `<div class="opt-card ${sel}" onclick="selectSingle('${s.id}','${o.val}')">
+        <div class="opt-name">${o.label}</div>${o.desc ? `<div class="opt-desc">${o.desc}</div>` : ''}</div>`;
+    });
+    html += `</div>`;
+  } else {
+    html += `<div class="multi-grid">`;
+    const selected = ans || [];
+    s.options.forEach(o => {
+      let sel = selected.includes(o.val) ? 'selected' : '';
+      html += `<div class="chip ${sel}" onclick="toggleMulti('${s.id}','${o.val}')">${o.label}</div>`;
+    });
+    html += `</div>`;
+  }
+  html += `<div class="btn-row">`;
+  if (state.step > 0) html += `<button class="btn btn-secondary" onclick="prevStep()">← Geri</button>`;
+  html += `<button class="btn btn-primary" onclick="nextStep()">Devam →</button>`;
+  html += `<button class="btn btn-reset" onclick="resetAll()">Sıfırla</button>`;
+  html += `</div>`;
+  panel.innerHTML = html;
+}
+
+function renderSidePanel() {
+  const sel = document.getElementById('selections');
+  let html = '';
+  STEPS.forEach((s, i) => {
+    if (i >= state.step && state.step < STEPS.length) return;
+    const a = state.answers[s.id];
+    if (!a || (Array.isArray(a) && a.length === 0)) return;
+    let val = '';
+    if (s.type === 'single') {
+      const opt = s.options.find(o => o.val === a);
+      val = opt ? opt.label : a;
+    } else {
+      val = a.map(v => { const opt = s.options.find(o => o.val === v); return opt ? opt.label : v; }).join(', ');
+    }
+    html += `<div class="selection-item"><span class="sel-label">${s.title}:</span><span class="sel-value">${val}</span></div>`;
+  });
+  sel.innerHTML = html || '<p style="color:var(--text3);font-size:0.82rem;">Henüz seçim yapılmadı.</p>';
+  const legend = document.getElementById('legend');
+  if (state.step >= STEPS.length) {
+    legend.innerHTML = [
+      {color:'var(--cyan)',label:'ACEi'},{color:'var(--purple)',label:'ARB'},
+      {color:'var(--orange)',label:'CCB'},{color:'var(--green)',label:'Beta-Bloker'},
+      {color:'var(--pink)',label:'Alfa-Bloker'},{color:'var(--yellow)',label:'Santral'},
+      {color:'var(--red)',label:'Vazodilatör'},{color:'var(--teal)',label:'Diüretik/MRA'},
+    ].map(l => `<div class="legend-item"><div class="legend-dot" style="background:${l.color}"></div>${l.label}</div>`).join('');
+  } else { legend.innerHTML = ''; }
+}
+
+function selectSingle(id, val) { state.answers[id] = val; renderMain(); }
+function toggleMulti(id, val) {
+  if (!state.answers[id]) state.answers[id] = [];
+  if (val === 'none') { state.answers[id] = ['none']; }
+  else {
+    state.answers[id] = state.answers[id].filter(v => v !== 'none');
+    const idx = state.answers[id].indexOf(val);
+    if (idx >= 0) state.answers[id].splice(idx, 1);
+    else state.answers[id].push(val);
+  }
+  renderMain();
+}
+function nextStep() {
+  const s = STEPS[state.step];
+  if (!state.answers[s.id] || (Array.isArray(state.answers[s.id]) && state.answers[s.id].length === 0)) {
+    if (s.type === 'single') return;
+  }
+  state.step++;
+  renderAll();
+}
+function prevStep() { if (state.step > 0) { state.step--; renderAll(); } }
+function goToStep(i) { if (i <= state.step) { state.step = i; renderAll(); } }
+function resetAll() { state = { step: 0, answers: {} }; renderAll(); }
+function renderAll() { renderStepBar(); renderMain(); renderSidePanel(); }
+
+function scoreDrugs() {
+  const {modality, comorbid = [], contraind = [], residual, resistant} = state.answers;
+  const comorbs = Array.isArray(comorbid) ? comorbid : [];
+  const contras = Array.isArray(contraind) ? contraind : [];
+
+  return DRUGS.map(d => {
+    let score = 50;
+    let reasons = [];
+    let exclude = false;
+    let excludeReason = '';
+
+    if ((d.cls === 'ACEi' || d.cls === 'ACEi+CCB') && contras.includes('acei_cough')) {
+      exclude = true; excludeReason = 'ACEi öksürüğü/anjiyoödem öyküsü';
+    }
+    if ((d.cls === 'ACEi' || d.cls === 'ARB' || d.cls === 'ACEi+CCB') && contras.includes('ras_stenosis')) {
+      exclude = true; excludeReason = 'Bilateral renal arter stenozu';
+    }
+    if ((d.cls === 'ACEi' || d.cls === 'ARB' || d.cls === 'ACEi+CCB' || d.cls === 'MRA') && contras.includes('hyperK')) {
+      score -= 30; reasons.push('Hiperkalemi riski nedeniyle puan düşürüldü');
+    }
+    if ((d.cls === 'ACEi' || d.cls === 'ARB' || d.cls === 'ACEi+CCB') && contras.includes('pregnancy')) {
+      exclude = true; excludeReason = 'Gebelikte kontrendike';
+    }
+    if ((d.cls === 'Beta-Bloker' || d.cls === 'CCB (non-DHP)') && contras.includes('bradycardia')) {
+      exclude = true; excludeReason = 'Bradikardi / AV blok';
+    }
+    if (d.id === 'klonidin' && contras.includes('bradycardia')) {
+      score -= 25; reasons.push('Bradikardi riski — klonidin dikkatli');
+    }
+    if (d.cls === 'Beta-Bloker' && comorbs.includes('asthma')) {
+      if (!['karvedilol','nebivolol'].includes(d.id)) { score -= 25; reasons.push('Astım/KOAH — BB riski'); }
+      else { score -= 10; reasons.push('Astım/KOAH — dikkatli kullanım'); }
+    }
+    // Depression contraindication for rilmenidine & clonidine
+    if (contras.includes('depression') && (d.id === 'rilmenidin' || d.id === 'klonidin')) {
+      exclude = true; excludeReason = 'Ciddi depresyonda kontrendike';
+    }
+
+    if (comorbs.includes('hf') && d.hf) { score += 25; reasons.push('KY\'de kanıtlı fayda'); }
+    if (comorbs.includes('hf') && d.id === 'diltiazem') { score -= 30; reasons.push('HFrEF\'de kontrendike'); }
+    if (comorbs.includes('hf') && d.id === 'moksonodin') { score -= 25; reasons.push('MOXCON — HF\'de olumsuz'); }
+    if (comorbs.includes('cad') && d.cad) { score += 20; reasons.push('KAH\'da avantajlı'); }
+    if (comorbs.includes('cad') && d.id === 'minoksidil') { score -= 20; reasons.push('KAH\'da anjina riski'); }
+    if (comorbs.includes('dm') && d.dm) { score += 15; reasons.push('DM\'de uygun profil'); }
+    if (comorbs.includes('dm') && d.id === 'karvedilol') { score += 10; reasons.push('İnsülin duyarlılığını bozmaz'); }
+    if (comorbs.includes('dm') && d.id === 'rilmenidin') { score += 10; reasons.push('Glukoz toleransını iyileştirebilir'); }
+    if (comorbs.includes('af') && d.af) { score += 20; reasons.push('AF hız kontrolünde etkili'); }
+    if (comorbs.includes('proteinuria') && d.proteinuria) { score += 20; reasons.push('Antiproteinürik etki'); }
+    if (comorbs.includes('bph') && d.id === 'doksazosin') { score += 20; reasons.push('BPH\'de ek fayda'); }
+    if (comorbs.includes('pad') && d.cls === 'Beta-Bloker') { score -= 10; reasons.push('PAH\'da dikkatli kullanım'); }
+
+    if (modality === 'hd') {
+      if (d.dialyzed === false) { score += 10; reasons.push('HD\'de atılmaz — doz kolaylığı'); }
+      if (d.id === 'atenolol') { score -= 15; reasons.push('HD\'de belirgin atılır'); }
+    }
+    if (modality === 'pd') {
+      if (d.dialyzed === true) { score += 5; reasons.push('PD\'de atılım daha az belirgin'); }
+    }
+
+    if (residual === 'no' && d.id === 'furosemid') { exclude = true; excludeReason = 'Anürik hastada etkisiz'; }
+    if (residual === 'yes' && d.id === 'furosemid') { score += 15; reasons.push('Rezidüel fonksiyon var — diüretik anlamlı'); }
+
+    if (resistant === 'first') {
+      if (['ACEi','ARB','CCB (DHP)','Beta-Bloker'].includes(d.cls) || d.cls === 'ACEi+CCB') { score += 10; }
+      if (['Vazodilatör','Santral Ajan','Alfa-Bloker'].includes(d.cls)) { score -= 15; reasons.push('1. basamakta tercih edilmez'); }
+    }
+    if (resistant === 'resistant') {
+      if (['Vazodilatör','Santral Ajan','Alfa-Bloker','MRA'].includes(d.cls)) { score += 15; reasons.push('Dirençli HT\'de değerli ek ajan'); }
+    }
+
+    if (contras.includes('liver')) {
+      if (['losartan','valsartan','irbesartan','telmisartan','karvedilol','diltiazem'].includes(d.id)) {
+        score -= 20; reasons.push('Hepatik metabolizma — KC yetmezliğinde dikkat');
+      }
+    }
+
+    return { ...d, score: Math.max(0, Math.min(100, score)), reasons, exclude, excludeReason };
+  }).sort((a, b) => {
+    if (a.exclude && !b.exclude) return 1;
+    if (!a.exclude && b.exclude) return -1;
+    return b.score - a.score;
+  });
+}
+
+function getSuitability(score, exclude) {
+  if (exclude) return {label:'Kontrendike', cls:'suit-avoid'};
+  if (score >= 75) return {label:'Yüksek Uygunluk', cls:'suit-high'};
+  if (score >= 55) return {label:'Orta Uygunluk', cls:'suit-mod'};
+  if (score >= 35) return {label:'Düşük Uygunluk', cls:'suit-low'};
+  return {label:'Kaçınılmalı', cls:'suit-avoid'};
+}
+
+function renderResults() {
+  const panel = document.getElementById('mainPanel');
+  const drugs = scoreDrugs();
+  const classes = {};
+  drugs.forEach(d => { if (!classes[d.cls]) classes[d.cls] = []; classes[d.cls].push(d); });
+
+  let html = `<div class="question-title">Sonuç: İlaç Önerileri</div>
+  <div class="question-sub">Klinik parametrelerinize göre önceliklendirilmiş ilaç listesi. Detay için ilaç kartına tıklayın.</div>`;
+
+  const top = drugs.filter(d => !d.exclude).slice(0, 5);
+  html += `<div style="margin-bottom:1.5rem">
+    <h3 style="font-size:0.95rem;font-weight:600;color:var(--green);margin-bottom:0.6rem">★ En Uygun İlk 5 İlaç</h3>`;
+  top.forEach(d => { html += drugCardHTML(d); });
+  html += `</div>`;
+
+  const classOrder = ['ACEi','ARB','CCB (DHP)','CCB (non-DHP)','Beta-Bloker','Alfa-Bloker','Santral Ajan','Vazodilatör','Loop Diüretik','MRA','ACEi+CCB'];
+  classOrder.forEach(c => {
+    if (!classes[c]) return;
+    html += `<div class="results-section"><h3>${c}</h3>`;
+    classes[c].forEach(d => { html += drugCardHTML(d); });
+    html += `</div>`;
+  });
+
+  html += `<div class="btn-row" style="margin-top:2rem">
+    <button class="btn btn-secondary" onclick="prevStep()">← Geri</button>
+    <button class="btn btn-reset" onclick="resetAll()">Yeniden Başla</button>
+  </div>`;
+
+  html += `<div class="disclaimer">⚠ Bu algoritma klinik karar desteği amaçlıdır ve tedavi rehberi niteliği taşımaz. İlaç seçimi, dozlama ve izlem kararları hastanın bireysel klinik tablosuna, güncel KDIGO/ESH kılavuzlarına ve sorumlu hekimin değerlendirmesine göre verilmelidir.</div>`;
+  panel.innerHTML = html;
+}
+
+function drugCardHTML(d) {
+  const suit = getSuitability(d.score, d.exclude);
+  const dialyzedText = d.dialyzed === true ? 'Evet' : d.dialyzed === false ? 'Hayır' : 'Kısmen';
+  return `<div class="drug-card" style="${d.exclude ? 'opacity:0.5' : ''}">
+    <div class="drug-header" onclick="toggleDrug('${d.id}')">
+      <span class="drug-class-tag ${d.tag}">${d.cls}</span>
+      <span class="drug-name">${d.name}</span>
+      <span class="suitability ${suit.cls}">${suit.label}</span>
+      <span class="mono" style="font-size:0.75rem;color:var(--text3)">${d.exclude ? '—' : d.score+'/100'}</span>
+    </div>
+    <div class="drug-details" id="detail-${d.id}">
+      ${d.exclude ? `<div class="warning-box" style="margin-bottom:0.5rem">⛔ ${d.excludeReason}</div>` : ''}
+      ${d.reasons.length ? `<div style="margin-bottom:0.5rem">${d.reasons.map(r => `<span class="reason-tag">${r}</span>`).join('')}</div>` : ''}
+      <div class="detail-grid">
+        <div class="detail-item"><div class="detail-label">Ticari İsimler</div><div class="detail-value">${d.brands}</div></div>
+        <div class="detail-item"><div class="detail-label">Dozlar</div><div class="detail-value">${d.doses}</div></div>
+        <div class="detail-item"><div class="detail-label">Biyoyararlanım</div><div class="detail-value">${d.bioavail}</div></div>
+        <div class="detail-item"><div class="detail-label">Yarılanma Ömrü</div><div class="detail-value">${d.halflife}</div></div>
+        <div class="detail-item"><div class="detail-label">Diyalizle Atılır mı?</div><div class="detail-value">${dialyzedText}</div></div>
+        <div class="detail-item"><div class="detail-label">Diyalizde Max Doz</div><div class="detail-value">${d.maxDoseDialysis}</div></div>
+        ${d.metabolite ? `<div class="detail-item detail-full"><div class="detail-label">Aktif Metabolit</div><div class="detail-value">${d.metabolite}</div></div>` : ''}
+      </div>
+      <div class="strategy-box">💊 <strong>Uygulama Stratejisi:</strong> ${d.strategy}</div>
+      ${d.sideEffects ? `<div class="sideeffect-box">🔶 <strong>Yan Etkiler:</strong> ${d.sideEffects}</div>` : ''}
+      ${d.warnings ? `<div class="warning-box">⚠ ${d.warnings}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+function toggleDrug(id) {
+  const el = document.getElementById('detail-' + id);
+  if (el) el.classList.toggle('open');
+}
+
+renderAll();
+</script>
+</body>
+</html>
